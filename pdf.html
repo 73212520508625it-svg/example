@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="indigo">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DOCUFLOW PRO — Intelligent PDF Studio</title>
+
+    <!-- Fonts: Inter for crisp modern UI & JetBrains Mono for citations/stats -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <!-- PDF.js CDN for 100% Client-Side PDF Parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        /* =====================================================================
+           1. OBSIDIAN BENTO-GRID THEME TOKENS (3 Switchable Themes)
+           ===================================================================== */
+        :root,
+        [data-theme="indigo"] {
+            --bg-app: #09090b;
+            --bg-surface: #111116;
+            --bg-card: rgba(20, 20, 28, 0.78);
+            --bg-card-hover: rgba(28, 28, 40, 0.9);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(99, 102, 241, 0.45);
+            --text-main: #f4f4f8;
+            --text-muted: #9898b0;
+            --accent: #6366f1;      /* Electric Indigo */
+            --accent-soft: #818cf8;
+            --accent-bg: rgba(99, 102, 241, 0.14);
+            --accent-2: #38bdf8;
+            --glow: rgba(99, 102, 241, 0.22);
+            --grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #38bdf8 100%);
+        }
+
+        [data-theme="emerald"] {
+            --bg-app: #060b09;
+            --bg-surface: #0c1411;
+            --bg-card: rgba(14, 24, 20, 0.8);
+            --bg-card-hover: rgba(20, 34, 28, 0.92);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(16, 185, 129, 0.45);
+            --text-main: #eefbf5;
+            --text-muted: #8aa89b;
+            --accent: #10b981;      /* Emerald Slate */
+            --accent-soft: #34d399;
+            --accent-bg: rgba(16, 185, 129, 0.14);
+            --accent-2: #14b8a6;
+            --glow: rgba(16, 185, 129, 0.22);
+            --grad: linear-gradient(135deg, #10b981 0%, #14b8a6 60%, #34d399 100%);
+        }
+
+        [data-theme="amber"] {
+            --bg-app: #0c0907;
+            --bg-surface: #15100c;
+            --bg-card: rgba(26, 19, 14, 0.82);
+            --bg-card-hover: rgba(36, 26, 19, 0.94);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(245, 158, 11, 0.45);
+            --text-main: #fff8ed;
+            --text-muted: #b89f82;
+            --accent: #f59e0b;      /* Sunset Amber */
+            --accent-soft: #fbbf24;
+            --accent-bg: rgba(245, 158, 11, 0.14);
+            --accent-2: #f97316;
+            --glow: rgba(245, 158, 11, 0.22);
+            --grad: linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #fbbf24 100%);
+        }
+
+        /* =====================================================================
+           2. BASE & ANIMATED BACKGROUND LAYERS
+           ===================================================================== */
+        * {
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent) transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.4s ease, color 0.3s ease;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 999px; }
+
+        #dot-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .ambient-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.16;
+            pointer-events: none;
+            z-index: 0;
+            transition: background 0.5s ease;
+            animation: orbDrift 22s ease-in-out infinite alternate;
+        }
+        .orb-1 { width: 40vw; height: 40vw; top: -12vw; left: -8vw; background: var(--accent); }
+        .orb-2 { width: 34vw; height: 34vw; bottom: -10vw; right: -8vw; background: var(--accent-2); animation-delay: -9s; }
+
+        @keyframes orbDrift {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(35px, 28px) scale(1.08); }
+        }
+
+        /* Bento Card Styling */
+        .bento-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--border);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+            transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+        }
+        .bento-card-hover:hover {
+            border-color: var(--border-accent);
+            background: var(--bg-card-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 24px var(--glow);
+        }
+
+        .text-brand {
+            background: var(--grad);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Buttons & Ripple Effect */
+        .btn-primary {
+            position: relative;
+            overflow: hidden;
+            background: var(--grad);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 8px 24px var(--glow);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 30px var(--glow);
+        }
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-ghost {
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            transition: all 0.2s ease;
+        }
+        .btn-ghost:hover {
+            border-color: var(--border-accent);
+            background: var(--accent-bg);
+            color: var(--accent-soft);
+        }
+
+        .ripple-span {
+            position: absolute;
+            border-radius: 50%;
+            transform: scale(0);
+            animation: rippleAnim 0.55s linear;
+            background-color: rgba(255, 255, 255, 0.35);
+            pointer-events: none;
+        }
+        @keyframes rippleAnim {
+            to { transform: scale(4); opacity: 0; }
+        }
+
+        /* Dropzone */
+        .upload-zone {
+            border: 1.5px dashed var(--border-accent);
+            background: var(--bg-card);
+            border-radius: 1.5rem;
+            transition: all 0.28s ease;
+        }
+        .upload-zone.dragover {
+            border-color: var(--accent-soft);
+            background: var(--accent-bg);
+            transform: scale(1.015);
+            box-shadow: 0 0 40px var(--glow);
+        }
+
+        /* Tabs */
+        .doc-tab {
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .doc-tab.active {
+            color: var(--text-main);
+            border-bottom-color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Message Animations */
+        .msg-in {
+            animation: msgFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes msgFadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            display: inline-block;
+            animation: typingBounce 1.2s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1.1); opacity: 1; }
+        }
+
+        /* Pulsing Mic Button */
+        .mic-active {
+            background: rgba(239, 68, 68, 0.18) !important;
+            border-color: rgba(239, 68, 68, 0.6) !important;
+            color: #f87171 !important;
+            animation: micPulse 1.4s infinite;
+        }
+        @keyframes micPulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Citation Badge */
+        .cite-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: var(--accent-bg);
+            border: 1px solid var(--border-accent);
+            color: var(--accent-soft);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .cite-badge:hover {
+            background: var(--accent);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        /* Search Highlight */
+        mark.hit {
+            background: var(--accent);
+            color: #ffffff;
+            padding: 0 3px;
+            border-radius: 4px;
+        }
+
+        /* Progress Bar */
+        .progress-track {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: var(--grad);
+            transition: width 0.28s ease;
+        }
+
+        /* Bar Chart */
+        .stat-bar {
+            background: var(--grad);
+            border-radius: 6px;
+            transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Toast */
+        #toast-box {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .toast-msg {
+            pointer-events: auto;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-accent);
+            color: var(--text-main);
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: msgFadeUp 0.25s ease forwards;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Animated Dot-Grid Canvas & Ambient Glow Orbs -->
+    <canvas id="dot-canvas"></canvas>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+
+    <!-- Main App Layout -->
+    <div class="relative z-10 flex flex-col h-screen overflow-hidden">
+
+        <!-- =================================================================
+             HEADER / NAVIGATION BAR
+             ================================================================= -->
+        <header class="bento-card border-x-0 border-t-0 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0 z-30">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.showLanding()">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-lg" style="background: var(--grad);">
+                    <i class="fa-solid fa-layer-group text-sm"></i>
+                </div>
+                <div class="leading-tight">
+                    <div class="font-extrabold tracking-tight text-sm sm:text-base flex items-center gap-1.5">
+                        <span class="text-brand">DOCUFLOW</span>
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md" style="background: var(--accent-bg); color: var(--accent-soft);">PRO</span>
+                    </div>
+                    <div class="text-[10px]" style="color: var(--text-muted);">AI Document Intelligence</div>
+                </div>
+            </div>
+
+            <!-- Active PDF Badge -->
+            <div id="header-doc-badge" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bento-card max-w-xs">
+                <i class="fa-regular fa-file-pdf" style="color: var(--accent-soft);"></i>
+                <span id="header-doc-name" class="text-xs font-medium truncate">No PDF loaded</span>
+                <span id="header-doc-pages" class="text-[10px] font-mono px-2 py-0.5 rounded-full" style="background: var(--accent-bg); color: var(--accent-soft);">0P</span>
+            </div>
+
+            <!-- Right Actions -->
+            <div class="flex items-center gap-2">
+                <!-- 3 Theme Switcher Dots -->
+                <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bento-card" title="Switch Theme">
+                    <button onclick="app.setTheme('indigo')" class="w-4 h-4 rounded-full bg-indigo-500 hover:scale-125 transition" title="Electric Indigo"></button>
+                    <button onclick="app.setTheme('emerald')" class="w-4 h-4 rounded-full bg-emerald-500 hover:scale-125 transition" title="Emerald Slate"></button>
+                    <button onclick="app.setTheme('amber')" class="w-4 h-4 rounded-full bg-amber-500 hover:scale-125 transition" title="Sunset Amber"></button>
+                </div>
+
+                <!-- History Drawer Button -->
+                <button onclick="app.toggleHistory(true)" class="btn-ghost px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 ripple">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span class="hidden sm:inline">History</span>
+                </button>
+
+                <!-- Export Dropdown -->
+                <div class="relative">
+                    <button id="export-btn" onclick="app.toggleExport()" class="btn-ghost px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 ripple">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden sm:inline">Export</span>
+                    </button>
+                    <div id="export-menu" class="hidden absolute right-0 mt-2 w-40 bento-card rounded-xl p-1.5 z-50">
+                        <button onclick="app.exportChat('txt')" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-white/10 flex items-center gap-2 transition">
+                            <i class="fa-regular fa-file-lines" style="color: var(--accent-soft);"></i> Export TXT
+                        </button>
+                        <button onclick="app.exportChat('json')" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-white/10 flex items-center gap-2 transition">
+                            <i class="fa-solid fa-code" style="color: var(--accent-2);"></i> Export JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Upload PDF Button -->
+                <button onclick="app.pickFile()" class="btn-primary px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 ripple">
+                    <i class="fa-solid fa-upload"></i>
+                    <span class="hidden sm:inline">Load PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <input id="file-input" type="file" accept="application/pdf" class="hidden" />
+
+        <!-- =================================================================
+             LANDING / UPLOAD VIEW
+             ================================================================= -->
+        <main id="landing-view" class="flex-1 overflow-y-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-center">
+            <div class="w-full max-w-4xl mx-auto">
+                <div class="text-center mb-8">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bento-card text-xs mb-5">
+                        <span class="w-2 h-2 rounded-full" style="background: var(--accent);"></span>
+                        <span style="color: var(--text-muted);">100% Client-Side RAG • Private & Instant</span>
+                    </div>
+                    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight mb-3">
+                        Your PDFs, <span class="text-brand">Supercharged with AI.</span>
+                    </h1>
+                    <p class="text-sm sm:text-base max-w-2xl mx-auto" style="color: var(--text-muted);">
+                        Upload any PDF to read, search, bookmark, analyze word distributions, generate interactive quizzes,
+                        and chat with clickable page citations right in your browser.
+                    </p>
+                </div>
+
+                <!-- Upload Dropzone -->
+                <div id="dropzone" class="upload-zone p-8 sm:p-12 text-center cursor-pointer max-w-2xl mx-auto mb-8">
+                    <div id="dz-idle">
+                        <div class="w-16 h-16 rounded-2xl bento-card mx-auto mb-4 flex items-center justify-center">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl text-brand"></i>
+                        </div>
+                        <h2 class="font-bold text-lg mb-1">Drag & drop your PDF here</h2>
+                        <p class="text-xs sm:text-sm mb-6" style="color: var(--text-muted);">or click to select a file from your computer</p>
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <span class="btn-primary px-6 py-2.5 rounded-xl text-sm inline-flex items-center gap-2 ripple">
+                                <i class="fa-solid fa-folder-open"></i> Choose PDF
+                            </span>
+                            <button type="button" onclick="event.stopPropagation(); app.loadDemoPDF();" class="btn-ghost px-5 py-2.5 rounded-xl text-sm inline-flex items-center gap-2 ripple">
+                                <i class="fa-solid fa-bolt" style="color: var(--accent-soft);"></i> Load Demo PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scanning State -->
+                    <div id="dz-scanning" class="hidden max-w-md mx-auto py-4">
+                        <div class="flex items-center justify-between text-xs font-mono mb-2">
+                            <span id="scan-label" style="color: var(--accent-soft);">Scanning PDF...</span>
+                            <span id="scan-pct">0%</span>
+                        </div>
+                        <div class="progress-track h-2.5 w-full mb-3">
+                            <div id="scan-bar" class="progress-fill h-full" style="width: 0%;"></div>
+                        </div>
+                        <p class="text-xs" style="color: var(--text-muted);">Extracting text, building keyword index & statistics locally.</p>
+                    </div>
+                </div>
+
+                <!-- Bento Feature Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+                    <div class="bento-card bento-card-hover rounded-2xl p-4">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background: var(--accent-bg); color: var(--accent-soft);">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </div>
+                        <div class="font-semibold text-sm mb-1">Smart RAG Citations</div>
+                        <p class="text-xs" style="color: var(--text-muted);">Instant local scoring finds exact sentences with clickable page jumps.</p>
+                    </div>
+                    <div class="bento-card bento-card-hover rounded-2xl p-4">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background: var(--accent-bg); color: var(--accent-2);">
+                            <i class="fa-solid fa-chart-column"></i>
+                        </div>
+                        <div class="font-semibold text-sm mb-1">Stats & Bookmarks</div>
+                        <p class="text-xs" style="color: var(--text-muted);">Visual word distribution bars, keyword chips & saved page notes.</p>
+                    </div>
+                    <div class="bento-card bento-card-hover rounded-2xl p-4">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style="background: var(--accent-bg); color: var(--accent-soft);">
+                            <i class="fa-solid fa-microphone-lines"></i>
+                        </div>
+                        <div class="font-semibold text-sm mb-1">Voice & Interactive Quiz</div>
+                        <p class="text-xs" style="color: var(--text-muted);">Speak questions, listen to answers & test yourself with MCQ quizzes.</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- =================================================================
+             SPLIT-PANE BENTO WORKSPACE
+             ================================================================= -->
+        <div id="workspace-view" class="hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 overflow-hidden">
+
+            <!-- LEFT PANE: Document Hub (Reader | Outline & Stats | Bookmarks) -->
+            <section class="lg:col-span-5 bento-card rounded-2xl flex flex-col overflow-hidden min-h-[38vh] lg:min-h-0">
+                <!-- Tabs -->
+                <div class="flex items-center justify-between px-4 border-b shrink-0" style="border-color: var(--border);">
+                    <div class="flex items-center gap-4">
+                        <button onclick="app.switchTab('reader')" id="tab-reader" class="doc-tab active py-3 text-xs sm:text-sm flex items-center gap-1.5">
+                            <i class="fa-regular fa-file-lines"></i> Reader
+                        </button>
+                        <button onclick="app.switchTab('stats')" id="tab-stats" class="doc-tab py-3 text-xs sm:text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-simple"></i> Outline & Stats
+                        </button>
+                        <button onclick="app.switchTab('bookmarks')" id="tab-bookmarks" class="doc-tab py-3 text-xs sm:text-sm flex items-center gap-1.5">
+                            <i class="fa-regular fa-bookmark"></i> Bookmarks
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: READER -->
+                <div id="panel-reader" class="flex-1 flex flex-col overflow-hidden">
+                    <div class="p-3 border-b flex flex-wrap items-center gap-2 shrink-0" style="border-color: var(--border);">
+                        <div class="relative flex-1 min-w-[140px]">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs" style="color: var(--text-muted);"></i>
+                            <input
+                                id="pdf-search"
+                                type="text"
+                                placeholder="Search inside PDF..."
+                                class="w-full pl-8 pr-7 py-1.5 rounded-xl bg-black/30 border text-xs focus:outline-none focus:border-indigo-400 transition"
+                                style="border-color: var(--border);"
+                            />
+                            <button id="pdf-search-clear" onclick="app.clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs opacity-60 hover:opacity-100">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-1 bg-black/25 rounded-xl px-1.5 py-1 border" style="border-color: var(--border);">
+                            <button onclick="app.changePage(-1)" class="w-6 h-6 rounded-lg hover:bg-white/10 text-xs"><i class="fa-solid fa-chevron-left"></i></button>
+                            <input id="jump-input" type="number" min="1" value="1" class="w-10 text-center bg-transparent text-xs font-mono focus:outline-none" onchange="app.jumpToPage(parseInt(this.value))" />
+                            <span id="total-pages-label" class="text-xs font-mono opacity-60 pr-1">/ 1</span>
+                            <button onclick="app.changePage(1)" class="w-6 h-6 rounded-lg hover:bg-white/10 text-xs"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                        <button onclick="app.addBookmarkCurrent()" class="btn-ghost px-2.5 py-1.5 rounded-xl text-xs" title="Bookmark this page">
+                            <i class="fa-regular fa-bookmark"></i>
+                        </button>
+                    </div>
+                    <div id="reader-content" class="flex-1 overflow-y-auto p-4 text-xs sm:text-sm leading-relaxed"></div>
+                </div>
+
+                <!-- TAB 2: OUTLINE & STATS -->
+                <div id="panel-stats" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div class="bg-black/25 border rounded-xl p-3 text-center" style="border-color: var(--border);">
+                            <div id="stat-pages" class="text-lg font-extrabold text-brand">0</div>
+                            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-muted);">Pages</div>
+                        </div>
+                        <div class="bg-black/25 border rounded-xl p-3 text-center" style="border-color: var(--border);">
+                            <div id="stat-words" class="text-lg font-extrabold text-brand">0</div>
+                            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-muted);">Words</div>
+                        </div>
+                        <div class="bg-black/25 border rounded-xl p-3 text-center" style="border-color: var(--border);">
+                            <div id="stat-read" class="text-lg font-extrabold text-brand">0m</div>
+                            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-muted);">Read Time</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Top Keywords (Click to ask AI)</div>
+                        <div id="keywords-chips" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div>
+                        <div class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Word Count per Page</div>
+                        <div id="page-bars" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: BOOKMARKS -->
+                <div id="panel-bookmarks" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
+                    <div class="flex gap-2">
+                        <input id="bookmark-note" type="text" placeholder="Add a note for current page..." class="flex-1 px-3 py-2 rounded-xl bg-black/30 border text-xs focus:outline-none" style="border-color: var(--border);" />
+                        <button onclick="app.addBookmarkCurrent()" class="btn-primary px-3 py-2 rounded-xl text-xs">Save</button>
+                    </div>
+                    <div id="bookmarks-list" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANE: AI Chat Studio -->
+            <section class="lg:col-span-7 bento-card rounded-2xl flex flex-col overflow-hidden">
+                <!-- Chat Header -->
+                <div class="px-4 py-2.5 border-b flex items-center justify-between shrink-0" style="border-color: var(--border);">
+                    <div class="flex items-center gap-2 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full" style="background: var(--accent);"></span>
+                        AI Chat Studio
+                    </div>
+                    <button onclick="app.clearChat()" class="text-xs hover:text-rose-400 transition" style="color: var(--text-muted);">
+                        <i class="fa-regular fa-trash-can mr-1"></i>Clear Chat
+                    </button>
+                </div>
+
+                <!-- Chat Messages Feed -->
+                <div id="chat-feed" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4"></div>
+
+                <!-- Quick Action Toolbar -->
+                <div class="px-3 sm:px-4 pt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+                    <button onclick="app.quickAction('summarize')" class="btn-ghost whitespace-nowrap px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 ripple">
+                        <i class="fa-solid fa-align-left" style="color: var(--accent-soft);"></i> Summarize PDF
+                    </button>
+                    <button onclick="app.quickAction('takeaways')" class="btn-ghost whitespace-nowrap px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 ripple">
+                        <i class="fa-solid fa-lightbulb" style="color: var(--accent-2);"></i> Key Takeaways
+                    </button>
+                    <button onclick="app.quickAction('quiz')" class="btn-ghost whitespace-nowrap px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 ripple">
+                        <i class="fa-solid fa-circle-question" style="color: var(--accent-soft);"></i> Generate Quiz
+                    </button>
+                    <button onclick="app.quickAction('simple')" class="btn-ghost whitespace-nowrap px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 ripple">
+                        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-2);"></i> Explain Simply
+                    </button>
+                </div>
+
+                <!-- Input Bar -->
+                <form id="chat-form" class="p-3 sm:p-4 flex items-end gap-2 shrink-0">
+                    <button id="mic-btn" type="button" onclick="app.toggleVoice()" class="btn-ghost w-11 h-11 rounded-xl flex items-center justify-center shrink-0" title="Voice Input">
+                        <i class="fa-solid fa-microphone text-sm"></i>
+                    </button>
+                    <textarea
+                        id="chat-input"
+                        rows="1"
+                        placeholder="Ask anything about this PDF... (Enter to send)"
+                        class="flex-1 px-4 py-3 rounded-xl bg-black/30 border text-sm focus:outline-none focus:border-indigo-400 resize-none max-h-28 transition"
+                        style="border-color: var(--border);"
+                    ></textarea>
+                    <button type="submit" class="btn-primary w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ripple" title="Send">
+                        <i class="fa-solid fa-paper-plane text-sm"></i>
+                    </button>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <!-- Slide-Out History Drawer -->
+    <div id="history-overlay" class="hidden fixed inset-0 bg-black/55 backdrop-blur-sm z-40" onclick="app.toggleHistory(false)"></div>
+    <aside id="history-drawer" class="fixed top-0 right-0 h-full w-80 max-w-[85vw] bento-card z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border);">
+            <span class="font-bold text-sm"><i class="fa-solid fa-clock-rotate-left mr-2" style="color: var(--accent-soft);"></i>Chat History</span>
+            <button onclick="app.toggleHistory(false)" class="btn-ghost w-8 h-8 rounded-lg text-xs"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="history-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+        <div class="p-3 border-t flex gap-2" style="border-color: var(--border);">
+            <button onclick="app.newSession()" class="btn-primary flex-1 py-2 rounded-xl text-xs">New Chat</button>
+            <button onclick="app.clearAllHistory()" class="btn-ghost px-3 py-2 rounded-xl text-xs text-rose-400">Clear</button>
+        </div>
+    </aside>
+
+    <!-- Toast Notifications -->
+    <div id="toast-box"></div>
+
+    <script>
+        /* =====================================================================
+           PDF.js Worker Setup
+           ===================================================================== */
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        /* =====================================================================
+           ANIMATED DOT-GRID PARALLAX CANVAS
+           ===================================================================== */
+        class DotGridCanvas {
+            constructor(id) {
+                this.canvas = document.getElementById(id);
+                this.ctx = this.canvas.getContext('2d');
+                this.mouse = { x: 0, y: 0 };
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = (e.clientX / window.innerWidth - 0.5) * 18;
+                    this.mouse.y = (e.clientY / window.innerHeight - 0.5) * 18;
+                });
+                this.tick = 0;
+                this.draw();
+            }
+            resize() {
+                this.w = this.canvas.width = window.innerWidth;
+                this.h = this.canvas.height = window.innerHeight;
+            }
+            draw() {
+                this.tick += 0.012;
+                this.ctx.clearRect(0, 0, this.w, this.h);
+                const gap = 36;
+                const styles = getComputedStyle(document.documentElement);
+                const accent = styles.getPropertyValue('--accent').trim() || '#6366f1';
+
+                for (let x = 0; x < this.w + gap; x += gap) {
+                    for (let y = 0; y < this.h + gap; y += gap) {
+                        const wave = Math.sin(x * 0.008 + this.tick) * Math.cos(y * 0.008 + this.tick);
+                        const px = x - this.mouse.x * 0.6;
+                        const py = y - this.mouse.y * 0.6;
+                        const r = 1.1 + (wave + 1) * 0.45;
+                        this.ctx.beginPath();
+                        this.ctx.arc(px, py, r, 0, Math.PI * 2);
+                        this.ctx.fillStyle = wave > 0.6 ? accent : 'rgba(255,255,255,0.14)';
+                        this.ctx.fill();
+                    }
+                }
+                requestAnimationFrame(() => this.draw());
+            }
+        }
+
+        /* =====================================================================
+           MAIN DOCUFLOW PRO APPLICATION
+           ===================================================================== */
+        const STOP_WORDS = new Set([
+            'the','and','for','that','this','with','are','from','was','were','have','has','had',
+            'not','but','what','all','can','when','your','there','their','been','would','which',
+            'into','more','also','about','than','they','will','only','other','such','then','them',
+            'these','some','very','like','over','after','most','made','using','used','page','each'
+        ]);
+
+        const app = {
+            docName: '',
+            pages: [],
+            chunks: [],
+            keywords: [],
+            bookmarks: [],
+            currentPage: 1,
+            searchQuery: '',
+            messages: [],
+            sessions: [],
+            sessionId: null,
+            streaming: false,
+            recognition: null,
+            listening: false,
+
+            init() {
+                this.canvas = new DotGridCanvas('dot-canvas');
+                this.bindEvents();
+                this.initRipples();
+                this.initVoice();
+                this.loadHistory();
+            },
+
+            bindEvents() {
+                const dz = document.getElementById('dropzone');
+                const fileInput = document.getElementById('file-input');
+
+                dz.addEventListener('click', () => fileInput.click());
+                dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+                dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+                dz.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dz.classList.remove('dragover');
+                    const f = e.dataTransfer.files[0];
+                    if (f && f.type === 'application/pdf') this.parsePDF(f);
+                    else this.toast('Please upload a valid PDF file.', 'error');
+                });
+
+                fileInput.addEventListener('change', (e) => {
+                    const f = e.target.files[0];
+                    if (f) this.parsePDF(f);
+                    fileInput.value = '';
+                });
+
+                document.getElementById('pdf-search').addEventListener('input', (e) => {
+                    this.searchQuery = e.target.value.trim();
+                    document.getElementById('pdf-search-clear').classList.toggle('hidden', !this.searchQuery);
+                    this.renderReader();
+                });
+
+                const form = document.getElementById('chat-form');
+                const input = document.getElementById('chat-input');
+                form.addEventListener('submit', (e) => { e.preventDefault(); this.sendMessage(); });
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.sendMessage(); }
+                });
+                input.addEventListener('input', () => {
+                    input.style.height = 'auto';
+                    input.style.height = Math.min(input.scrollHeight, 112) + 'px';
+                });
+
+                document.addEventListener('click', (e) => {
+                    const menu = document.getElementById('export-menu');
+                    const btn = document.getElementById('export-btn');
+                    if (!menu.contains(e.target) && !btn.contains(e.target)) menu.classList.add('hidden');
+                });
+            },
+
+            initRipples() {
+                document.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.ripple');
+                    if (!btn) return;
+                    const circle = document.createElement('span');
+                    const d = Math.max(btn.clientWidth, btn.clientHeight);
+                    const r = btn.getBoundingClientRect();
+                    circle.style.width = circle.style.height = `${d}px`;
+                    circle.style.left = `${e.clientX - r.left - d / 2}px`;
+                    circle.style.top = `${e.clientY - r.top - d / 2}px`;
+                    circle.className = 'ripple-span';
+                    btn.appendChild(circle);
+                    setTimeout(() => circle.remove(), 600);
+                });
+            },
+
+            setTheme(t) {
+                document.documentElement.setAttribute('data-theme', t);
+                this.toast(`Theme switched to ${t.toUpperCase()}`, 'success');
+            },
+            pickFile() { document.getElementById('file-input').click(); },
+            toggleExport() { document.getElementById('export-menu').classList.toggle('hidden'); },
+            toggleHistory(open) {
+                document.getElementById('history-drawer').classList.toggle('translate-x-full', !open);
+                document.getElementById('history-overlay').classList.toggle('hidden', !open);
+            },
+            showLanding() {
+                document.getElementById('landing-view').classList.remove('hidden');
+                document.getElementById('workspace-view').classList.add('hidden');
+                document.getElementById('header-doc-badge').classList.add('hidden');
+            },
+            showWorkspace() {
+                document.getElementById('landing-view').classList.add('hidden');
+                document.getElementById('workspace-view').classList.remove('hidden');
+                document.getElementById('header-doc-badge').classList.remove('hidden');
+                document.getElementById('header-doc-badge').classList.add('md:flex');
+            },
+            toast(msg, type = 'info') {
+                const box = document.getElementById('toast-box');
+                const el = document.createElement('div');
+                el.className = 'toast-msg';
+                const ic = type === 'error' ? 'fa-circle-exclamation text-rose-400'
+                    : type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-indigo-400';
+                el.innerHTML = `<i class="fa-solid ${ic}"></i><span>${msg}</span>`;
+                box.appendChild(el);
+                setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+            },
+
+            /* -----------------------------------------------------------------
+               PDF Parsing & Demo PDF
+               ----------------------------------------------------------------- */
+            setScanProgress(pct, label) {
+                document.getElementById('scan-bar').style.width = `${pct}%`;
+                document.getElementById('scan-pct').textContent = `${Math.round(pct)}%`;
+                if (label) document.getElementById('scan-label').textContent = label;
+            },
+
+            async parsePDF(file) {
+                this.showLanding();
+                document.getElementById('dz-idle').classList.add('hidden');
+                document.getElementById('dz-scanning').classList.remove('hidden');
+                this.setScanProgress(5, `Opening ${file.name}...`);
+
+                try {
+                    const buf = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                    this.docName = file.name;
+                    this.pages = [];
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        const text = content.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim();
+                        this.pages.push({ pageNum: i, text: text || '(No extractable text on this page.)' });
+                        this.setScanProgress(10 + (i / pdf.numPages) * 85, `Scanning page ${i} of ${pdf.numPages}...`);
+                    }
+                    this.setScanProgress(100, 'Ready!');
+                    await new Promise(r => setTimeout(r, 250));
+                    this.finishLoad();
+                } catch (err) {
+                    console.error(err);
+                    this.toast('Failed to read PDF. Try the Demo PDF.', 'error');
+                } finally {
+                    document.getElementById('dz-idle').classList.remove('hidden');
+                    document.getElementById('dz-scanning').classList.add('hidden');
+                }
+            },
+
+            async loadDemoPDF() {
+                document.getElementById('dz-idle').classList.add('hidden');
+                document.getElementById('dz-scanning').classList.remove('hidden');
+                for (let p = 15; p <= 100; p += 20) {
+                    this.setScanProgress(p, `Loading Demo PDF (${p}%)...`);
+                    await new Promise(r => setTimeout(r, 120));
+                }
+                this.docName = 'Modern_Software_Architecture_&_AI.pdf';
+                this.pages = [
+                    { pageNum: 1, text: 'Microservices vs Modular Monoliths: Modern engineering teams balance scalability with simplicity. Modular monoliths reduce deployment complexity for early-stage products, while microservices allow independent scaling, fault isolation, and polyglot development for high-traffic enterprise platforms.' },
+                    { pageNum: 2, text: 'Event-Driven Systems: Asynchronous messaging with Kafka and RabbitMQ decouples services and improves resilience. Producers publish domain events without waiting for downstream consumers, enabling real-time analytics pipelines, audit logs, and scalable notification engines.' },
+                    { pageNum: 3, text: 'Retrieval-Augmented Generation (RAG): AI assistants connect large language models to private knowledge bases using vector embeddings and hybrid search. Grounding responses in cited source documents significantly reduces hallucinations and boosts user trust.' },
+                    { pageNum: 4, text: 'Zero-Trust Security & Observability: Distributed systems require end-to-end encryption, short-lived tokens, OpenTelemetry tracing, and structured logging. Continuous monitoring ensures rapid incident response and reliable service-level objectives.' },
+                    { pageNum: 5, text: 'Edge Computing & Client-Side AI: Running PDF parsers, search indexes, and speech APIs directly in the browser improves privacy and eliminates server latency. Modern web apps deliver desktop-class intelligence with zero data leaving the user device.' }
+                ];
+                document.getElementById('dz-idle').classList.remove('hidden');
+                document.getElementById('dz-scanning').classList.add('hidden');
+                this.finishLoad();
+            },
+
+            finishLoad() {
+                this.chunks = [];
+                this.bookmarks = [];
+                let full = '';
+                this.pages.forEach(p => {
+                    full += ' ' + p.text;
+                    (p.text.match(/[^.!?]+[.!?]+/g) || [p.text]).forEach(s => {
+                        if (s.trim().length > 15) this.chunks.push({ pageNum: p.pageNum, text: s.trim(), tokens: this.tokenize(s) });
+                    });
+                });
+
+                this.totalWords = full.trim().split(/\s+/).filter(Boolean).length;
+                this.keywords = this.topKeywords(full, 10);
+                this.currentPage = 1;
+
+                document.getElementById('header-doc-name').textContent = this.docName;
+                document.getElementById('header-doc-pages').textContent = `${this.pages.length}P`;
+                document.getElementById('total-pages-label').textContent = `/ ${this.pages.length}`;
+
+                this.renderReader();
+                this.renderStats();
+                this.renderBookmarks();
+                this.newSession();
+                this.showWorkspace();
+                this.toast(`Loaded "${this.docName}"`, 'success');
+            },
+
+            /* -----------------------------------------------------------------
+               Left Pane Tabs: Reader, Stats, Bookmarks
+               ----------------------------------------------------------------- */
+            switchTab(tab) {
+                ['reader', 'stats', 'bookmarks'].forEach(t => {
+                    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+                    document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+                });
+            },
+            changePage(delta) {
+                const next = this.currentPage + delta;
+                if (next >= 1 && next <= this.pages.length) {
+                    this.currentPage = next;
+                    this.renderReader();
+                }
+            },
+            jumpToPage(num) {
+                if (num >= 1 && num <= this.pages.length) {
+                    this.currentPage = num;
+                    this.switchTab('reader');
+                    this.renderReader();
+                }
+            },
+            clearSearch() {
+                this.searchQuery = '';
+                document.getElementById('pdf-search').value = '';
+                document.getElementById('pdf-search-clear').classList.add('hidden');
+                this.renderReader();
+            },
+            escapeHtml(s) {
+                return s.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+            },
+            renderReader() {
+                const p = this.pages[this.currentPage - 1];
+                document.getElementById('jump-input').value = this.currentPage;
+                if (!p) return;
+                let html = this.escapeHtml(p.text);
+                if (this.searchQuery) {
+                    const safe = this.searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    html = html.replace(new RegExp(`(${safe})`, 'gi'), '<mark class="hit">$1</mark>');
+                }
+                document.getElementById('reader-content').innerHTML = `
+                    <div class="bg-black/25 border rounded-2xl p-4 sm:p-5" style="border-color: var(--border);">
+                        <div class="flex items-center justify-between pb-2.5 mb-3 border-b" style="border-color: var(--border);">
+                            <span class="font-mono text-xs" style="color: var(--accent-soft);">PAGE ${p.pageNum}</span>
+                            <button onclick="app.copy(app.pages[${p.pageNum - 1}].text)" class="text-xs opacity-70 hover:opacity-100">
+                                <i class="fa-regular fa-copy mr-1"></i>Copy
+                            </button>
+                        </div>
+                        <p class="whitespace-pre-wrap">${html}</p>
+                    </div>`;
+            },
+            renderStats() {
+                document.getElementById('stat-pages').textContent = this.pages.length;
+                document.getElementById('stat-words').textContent = this.totalWords.toLocaleString();
+                document.getElementById('stat-read').textContent = `${Math.max(1, Math.ceil(this.totalWords / 220))}m`;
+
+                document.getElementById('keywords-chips').innerHTML = this.keywords.map(k =>
+                    `<button onclick="app.askKeyword('${k}')" class="cite-badge">${k}</button>`
+                ).join('');
+
+                const maxW = Math.max(...this.pages.map(p => p.text.split(/\s+/).length), 1);
+                document.getElementById('page-bars').innerHTML = this.pages.map(p => {
+                    const wc = p.text.split(/\s+/).filter(Boolean).length;
+                    return `
+                        <div class="flex items-center gap-2 text-xs">
+                            <button onclick="app.jumpToPage(${p.pageNum})" class="font-mono w-10 text-left hover:underline" style="color: var(--accent-soft);">P.${p.pageNum}</button>
+                            <div class="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                                <div class="stat-bar h-full" style="width:${(wc / maxW) * 100}%"></div>
+                            </div>
+                            <span class="font-mono w-10 text-right opacity-70">${wc}</span>
+                        </div>`;
+                }).join('');
+            },
+            askKeyword(k) {
+                document.getElementById('chat-input').value = `What does the document say about "${k}"?`;
+                this.sendMessage();
+            },
+            addBookmarkCurrent() {
+                const noteEl = document.getElementById('bookmark-note');
+                const note = noteEl?.value.trim() || `Saved Page ${this.currentPage}`;
+                this.bookmarks.unshift({ page: this.currentPage, note });
+                if (noteEl) noteEl.value = '';
+                this.renderBookmarks();
+                this.toast(`Bookmarked Page ${this.currentPage}`, 'success');
+            },
+            renderBookmarks() {
+                const list = document.getElementById('bookmarks-list');
+                if (!this.bookmarks.length) {
+                    list.innerHTML = `<div class="text-xs text-center py-8" style="color: var(--text-muted);">No bookmarks yet. Click the bookmark icon in the Reader.</div>`;
+                    return;
+                }
+                list.innerHTML = this.bookmarks.map((b, i) => `
+                    <div class="bg-black/25 border rounded-xl p-3 flex items-center justify-between gap-2" style="border-color: var(--border);">
+                        <div class="min-w-0 cursor-pointer" onclick="app.jumpToPage(${b.page})">
+                            <div class="text-xs font-mono" style="color: var(--accent-soft);">Page ${b.page}</div>
+                            <div class="text-xs truncate">${this.escapeHtml(b.note)}</div>
+                        </div>
+                        <button onclick="app.bookmarks.splice(${i},1); app.renderBookmarks();" class="text-xs opacity-60 hover:text-rose-400"><i class="fa-regular fa-trash-can"></i></button>
+                    </div>`).join('');
+            },
+
+            /* -----------------------------------------------------------------
+               Local RAG Scoring & AI Chat
+               ----------------------------------------------------------------- */
+            tokenize(text) {
+                return (text.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(w => !STOP_WORDS.has(w));
+            },
+            topKeywords(text, n) {
+                const f = {};
+                this.tokenize(text).forEach(w => f[w] = (f[w] || 0) + 1);
+                return Object.entries(f).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+            },
+            findBestChunks(q, k = 3) {
+                const qt = this.tokenize(q);
+                const scored = this.chunks.map(c => {
+                    let s = 0;
+                    qt.forEach(t => c.tokens.forEach(ct => { if (ct === t) s += 3; else if (ct.includes(t)) s += 1; }));
+                    return { ...c, score: s };
+                }).sort((a, b) => b.score - a.score);
+                const hits = scored.filter(x => x.score > 0).slice(0, k);
+                return hits.length ? hits : this.chunks.slice(0, 2);
+            },
+            sendMessage() {
+                if (this.streaming) return;
+                const input = document.getElementById('chat-input');
+                const q = input.value.trim();
+                if (!q) return;
+                input.value = '';
+                input.style.height = 'auto';
+
+                this.appendMessage('user', q);
+                const hits = this.findBestChunks(q, 3);
+                const pages = [...new Set(hits.map(h => h.pageNum))];
+                const reply = `Here are the most relevant excerpts from **${this.docName}**:\n\n` +
+                    hits.map(h => `• [Page ${h.pageNum}] "${h.text}"`).join('\n\n') +
+                    `\n\nClick a page badge below to jump directly to the source.`;
+                this.streamReply(reply, pages);
+            },
+            quickAction(type) {
+                if (!this.pages.length) return this.toast('Load a PDF first.', 'error');
+                if (type === 'summarize') {
+                    this.appendMessage('user', 'Summarize this PDF.');
+                    this.streamReply(`**Executive Summary — ${this.docName}**\n\nThis **${this.pages.length}-page** document (${this.totalWords.toLocaleString()} words) covers **${this.keywords.slice(0, 5).join(', ')}**.\n\n**Start:** ${this.pages[0].text.slice(0, 220)}...\n\n**Conclusion:** ${this.pages[this.pages.length - 1].text.slice(0, 220)}...`, [1, this.pages.length]);
+                } else if (type === 'takeaways') {
+                    this.appendMessage('user', 'List key takeaways.');
+                    const text = `**Key Takeaways:**\n\n` + this.pages.map(p => `• **Page ${p.pageNum}:** ${(p.text.match(/[^.!?]+[.!?]+/) || [p.text.slice(0, 140)])[0].trim()}`).join('\n');
+                    this.streamReply(text, this.pages.map(p => p.pageNum));
+                } else if (type === 'simple') {
+                    this.appendMessage('user', 'Explain this simply.');
+                    this.streamReply(`**Simple Explanation:**\n\nIn everyday terms, this PDF explains **${this.keywords[0] || 'its main topic'}** and **${this.keywords[1] || 'how it works'}**. Simply put: ${this.pages[0].text.slice(0, 200)}...`, [1]);
+                } else if (type === 'quiz') {
+                    this.appendMessage('user', 'Generate an interactive Quiz.');
+                    this.renderQuizCard();
+                }
+            },
+            renderQuizCard() {
+                const k0 = this.keywords[0] || 'architecture';
+                const k1 = this.keywords[1] || 'systems';
+                const qs = [
+                    { q: `Which keyword appears most frequently in "${this.docName}"?`, opts: [k0, 'Cooking', 'Gardening'], ans: 0 },
+                    { q: `How many pages are in this PDF?`, opts: ['99 pages', `${this.pages.length} pages`, '2 pages'], ans: 1 },
+                    { q: `Which concept is also strongly featured?`, opts: ['Origami', 'Astronomy', k1], ans: 2 }
+                ];
+                let score = 0;
+                const feed = document.getElementById('chat-feed');
+                const card = document.createElement('div');
+                card.className = 'msg-in bg-black/30 border rounded-2xl p-4 space-y-3';
+                card.style.borderColor = 'var(--border-accent)';
+                card.innerHTML = `<div class="flex justify-between items-center text-xs font-bold"><span style="color: var(--accent-soft);"><i class="fa-solid fa-circle-question mr-1.5"></i>Interactive Quiz</span><span class="q-score font-mono">Score: 0/${qs.length}</span></div>`;
+
+                qs.forEach((item, i) => {
+                    const row = document.createElement('div');
+                    row.className = 'space-y-1.5';
+                    row.innerHTML = `<div class="text-xs font-medium">${i + 1}. ${this.escapeHtml(item.q)}</div>`;
+                    const btns = document.createElement('div');
+                    btns.className = 'flex flex-wrap gap-2';
+                    item.opts.forEach((opt, oi) => {
+                        const b = document.createElement('button');
+                        b.className = 'btn-ghost px-3 py-1.5 rounded-lg text-xs';
+                        b.textContent = opt;
+                        b.onclick = () => {
+                            if (btns.dataset.answered) return;
+                            btns.dataset.answered = '1';
+                            if (oi === item.ans) {
+                                b.style.background = 'rgba(16,185,129,0.25)';
+                                b.style.borderColor = '#10b981';
+                                score++;
+                            } else {
+                                b.style.background = 'rgba(239,68,68,0.25)';
+                                b.style.borderColor = '#ef4444';
+                            }
+                            card.querySelector('.q-score').textContent = `Score: ${score}/${qs.length}`;
+                        };
+                        btns.appendChild(b);
+                    });
+                    row.appendChild(btns);
+                    card.appendChild(row);
+                });
+                feed.appendChild(card);
+                feed.scrollTop = feed.scrollHeight;
+            },
+            formatMd(t) {
+                return this.escapeHtml(t).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>');
+            },
+            appendMessage(role, text, pages = [], save = true) {
+                const feed = document.getElementById('chat-feed');
+                const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const div = document.createElement('div');
+                div.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'} msg-in`;
+                const badges = (role === 'ai' && pages.length)
+                    ? `<div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t" style="border-color: var(--border);">${pages.map(p => `<button onclick="app.jumpToPage(${p})" class="cite-badge">Page ${p}</button>`).join('')}</div>` : '';
+                div.innerHTML = `
+                    <div class="max-w-[88%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${role === 'user' ? 'text-white' : 'bg-black/30 border'}"
+                         style="${role === 'user' ? 'background: var(--grad);' : 'border-color: var(--border);'}">
+                        <div class="text-[10px] font-mono opacity-70 mb-1 flex justify-between gap-4"><span>${role === 'user' ? 'You' : 'DOCUFLOW AI'}</span><span>${ts}</span></div>
+                        <div>${role === 'ai' ? this.formatMd(text) : this.escapeHtml(text)}</div>
+                        ${badges}
+                    </div>`;
+                feed.appendChild(div);
+                feed.scrollTop = feed.scrollHeight;
+                if (save) { this.messages.push({ role, text, pages, ts }); this.saveSession(); }
+            },
+            async streamReply(fullText, pages = []) {
+                this.streaming = true;
+                const feed = document.getElementById('chat-feed');
+                const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const div = document.createElement('div');
+                div.className = 'flex justify-start msg-in';
+                div.innerHTML = `
+                    <div class="max-w-[88%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed bg-black/30 border" style="border-color: var(--border);">
+                        <div class="text-[10px] font-mono opacity-70 mb-1 flex justify-between gap-4"><span style="color: var(--accent-soft);">DOCUFLOW AI</span><span>${ts}</span></div>
+                        <div class="reply-body"><span class="typing-dot"></span> <span class="typing-dot"></span> <span class="typing-dot"></span></div>
+                        <div class="reply-foot hidden"></div>
+                    </div>`;
+                feed.appendChild(div);
+                feed.scrollTop = feed.scrollHeight;
+                await new Promise(r => setTimeout(r, 420));
+
+                const body = div.querySelector('.reply-body');
+                let i = 0;
+                await new Promise(res => {
+                    const timer = setInterval(() => {
+                        i += 6;
+                        body.innerHTML = this.formatMd(fullText.slice(0, i));
+                        feed.scrollTop = feed.scrollHeight;
+                        if (i >= fullText.length) { clearInterval(timer); res(); }
+                    }, 16);
+                });
+                const foot = div.querySelector('.reply-foot');
+                foot.classList.remove('hidden');
+                foot.innerHTML = `
+                    ${pages.length ? `<div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t" style="border-color: var(--border);">${pages.map(p => `<button onclick="app.jumpToPage(${p})" class="cite-badge">Page ${p}</button>`).join('')}</div>` : ''}
+                    <div class="flex items-center gap-3 mt-2 text-[11px]" style="color: var(--text-muted);">
+                        <button class="btn-cp hover:text-white"><i class="fa-regular fa-copy mr-1"></i>Copy</button>
+                        <button class="btn-sp hover:text-white"><i class="fa-solid fa-volume-high mr-1"></i>Listen</button>
+                    </div>`;
+                foot.querySelector('.btn-cp').onclick = () => this.copy(fullText);
+                foot.querySelector('.btn-sp').onclick = () => this.speak(fullText);
+
+                this.messages.push({ role: 'ai', text: fullText, pages, ts });
+                this.saveSession();
+                this.streaming = false;
+            },
+
+            /* -----------------------------------------------------------------
+               Voice, Copy, History & Export
+               ----------------------------------------------------------------- */
+            copy(text) {
+                const ta = document.createElement('textarea');
+                ta.value = text; document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); ta.remove();
+                this.toast('Copied to clipboard!', 'success');
+            },
+            speak(text) {
+                if (!('speechSynthesis' in window)) return this.toast('TTS unavailable.', 'error');
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/[*`>#_]/g, '')));
+                this.toast('Playing audio...', 'info');
+            },
+            initVoice() {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SR) return;
+                this.recognition = new SR();
+                this.recognition.lang = 'en-US';
+                this.recognition.onresult = (e) => {
+                    document.getElementById('chat-input').value = e.results[0][0].transcript;
+                    this.stopMic();
+                    this.sendMessage();
+                };
+                this.recognition.onerror = () => this.stopMic();
+                this.recognition.onend = () => this.stopMic();
+            },
+            toggleVoice() {
+                if (!this.recognition) return this.toast('Voice input not supported in this browser.', 'error');
+                if (this.listening) { this.recognition.stop(); this.stopMic(); }
+                else {
+                    this.listening = true;
+                    document.getElementById('mic-btn').classList.add('mic-active');
+                    try { this.recognition.start(); } catch (e) { this.stopMic(); }
+                }
+            },
+            stopMic() {
+                this.listening = false;
+                document.getElementById('mic-btn').classList.remove('mic-active');
+            },
+            clearChat() {
+                this.messages = [];
+                document.getElementById('chat-feed').innerHTML = '';
+                this.saveSession();
+                this.toast('Chat cleared', 'info');
+            },
+            newSession() {
+                this.sessionId = Date.now().toString();
+                this.messages = [];
+                document.getElementById('chat-feed').innerHTML = '';
+                this.appendMessage('ai', `Ready to chat with **${this.docName || 'your PDF'}**. Try the quick actions below or ask any question!`, [1], false);
+                this.saveSession();
+            },
+            saveSession() {
+                if (!this.sessionId) return;
+                const existing = this.sessions.find(s => s.id === this.sessionId);
+                const data = { id: this.sessionId, title: this.docName || 'Chat', messages: this.messages, ts: Date.now() };
+                if (existing) Object.assign(existing, data); else this.sessions.unshift(data);
+                this.sessions = this.sessions.slice(0, 15);
+                try { localStorage.setItem('docuflow_sessions', JSON.stringify(this.sessions)); } catch (e) {}
+                this.renderHistory();
+            },
+            loadHistory() {
+                try { this.sessions = JSON.parse(localStorage.getItem('docuflow_sessions') || '[]'); } catch (e) { this.sessions = []; }
+                this.renderHistory();
+            },
+            renderHistory() {
+                const list = document.getElementById('history-list');
+                if (!this.sessions.length) {
+                    list.innerHTML = `<div class="text-xs text-center py-8" style="color: var(--text-muted);">No saved chats yet.</div>`;
+                    return;
+                }
+                list.innerHTML = this.sessions.map(s => `
+                    <div class="bg-black/25 border rounded-xl p-3 cursor-pointer hover:border-indigo-400 transition" style="border-color: var(--border);" onclick="app.openSession('${s.id}')">
+                        <div class="text-xs font-medium truncate">${this.escapeHtml(s.title)}</div>
+                        <div class="text-[10px] mt-0.5" style="color: var(--text-muted);">${s.messages.length} messages</div>
+                    </div>`).join('');
+            },
+            openSession(id) {
+                const s = this.sessions.find(x => x.id === id);
+                if (!s) return;
+                this.sessionId = id;
+                this.messages = s.messages || [];
+                document.getElementById('chat-feed').innerHTML = '';
+                this.messages.forEach(m => this.appendMessage(m.role, m.text, m.pages, false));
+                this.toggleHistory(false);
+            },
+            clearAllHistory() {
+                this.sessions = [];
+                localStorage.removeItem('docuflow_sessions');
+                this.renderHistory();
+                this.toast('History cleared', 'info');
+            },
+            exportChat(ext) {
+                document.getElementById('export-menu').classList.add('hidden');
+                if (!this.messages.length) return this.toast('Nothing to export.', 'error');
+                const content = ext === 'json'
+                    ? JSON.stringify({ document: this.docName, messages: this.messages }, null, 2)
+                    : `DOCUFLOW PRO EXPORT — ${this.docName}\n\n` + this.messages.map(m => `[${m.ts}] ${m.role.toUpperCase()}: ${m.text}`).join('\n\n');
+                const blob = new Blob([content], { type: ext === 'json' ? 'application/json' : 'text/plain' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `docuflow-chat.${ext}`;
+                a.click();
+                this.toast(`Exported as ${ext.toUpperCase()}`, 'success');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => app.init());
+    </script>
+</body>
+</html>
